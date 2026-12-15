@@ -106,7 +106,8 @@ enum Action {
     Duplicate(Uuid),
     AskDelete(Sel),
     Wake(Uuid),
-    CheckPort(Uuid),
+    /// Continuous ping of a connection's host, or a TCP check of its port (dialog).
+    Reach(Uuid, ReachKind),
     /// Opens the properties dialog of a folder or connection (the original's "Edit").
     Edit(Sel),
     SetExpanded(Uuid, bool),
@@ -223,12 +224,22 @@ fn clock() -> String {
     format!("{:02}:{:02}:{:02} UTC", s / 3600, s / 60 % 60, s % 60)
 }
 
-/// The continuous reachability check of one connection: a TCP connect to its port every two
-/// seconds and, if available, the system's `ping`, until the dialog is closed.
+/// What a reachability check tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ReachKind {
+    /// ICMP via the system's `ping`.
+    Ping,
+    /// A TCP connect to the connection's port.
+    Port,
+}
+
+/// The continuous reachability check of one connection until the dialog is closed: the system's
+/// `ping`, or a TCP connect to its port every two seconds.
 struct Reachability {
     name: String,
     host: String,
     port: u16,
+    kind: ReachKind,
     lines: Vec<(Level, String)>,
     rx: Receiver<(Level, String)>,
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -236,11 +247,11 @@ struct Reachability {
 }
 
 impl Reachability {
-    fn start(name: String, host: String, port: u16, ctx: egui::Context) -> Self {
+    fn start(name: String, host: String, port: u16, kind: ReachKind, ctx: egui::Context) -> Self {
         use std::sync::atomic::{AtomicBool, Ordering};
         let (tx, rx) = channel();
         let stop = std::sync::Arc::new(AtomicBool::new(false));
-        {
+        if kind == ReachKind::Port {
             let (tx, stop, ctx, host) = (tx.clone(), stop.clone(), ctx.clone(), host.clone());
             std::thread::spawn(move || {
                 while !stop.load(Ordering::Relaxed) {
@@ -261,9 +272,9 @@ impl Reachability {
                 }
             });
         }
-        // ICMP via the system's ping (it has the needed privileges); optional.
+        // ICMP via the system's ping (it has the needed privileges).
         let ping_exe = if cfg!(windows) { "ping.exe" } else { "ping" };
-        let ping = launch::find_in_path(ping_exe).and_then(|p| {
+        let ping = (kind == ReachKind::Ping).then(|| launch::find_in_path(ping_exe)).flatten().and_then(|p| {
             let mut cmd = std::process::Command::new(p);
             // Windows' ping stops after four packets unless -t is given.
             if cfg!(windows) {
@@ -296,9 +307,10 @@ impl Reachability {
                     });
                 }
             }
-            None => tx.send((Level::Info, "ping is not installed – only the port is checked.".into())).unwrap_or(()),
+            None if kind == ReachKind::Ping => tx.send((Level::Error, "ping is not installed.".into())).unwrap_or(()),
+            None => {}
         }
-        Self { name, host, port, lines: Vec::new(), rx, stop, ping }
+        Self { name, host, port, kind, lines: Vec::new(), rx, stop, ping }
     }
 
     fn poll(&mut self) {
@@ -1098,7 +1110,7 @@ impl App {
                     }
                 }
             }
-            Action::CheckPort(id) => {
+            Action::Reach(id, kind) => {
                 if let Some(c) = self.connection(id).cloned() {
                     let port = if c.protocol == Protocol::Web && c.port == 0 && c.host.starts_with("http://") { 80 } else { c.effective_port() };
                     let host = if c.protocol == Protocol::Web {
@@ -1106,7 +1118,7 @@ impl App {
                     } else {
                         c.host.trim().to_string()
                     };
-                    self.reach = Some(Reachability::start(c.name.clone(), host, port, self.ctx.clone()));
+                    self.reach = Some(Reachability::start(c.name.clone(), host, port, kind, self.ctx.clone()));
                 }
             }
             Action::SetExpanded(id, open) => self.set_expanded(id, open),

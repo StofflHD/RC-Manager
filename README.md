@@ -34,7 +34,7 @@ then keeps the active sessions and a counter of new warnings visible.
 | Credential manager | list, edit form, delete with confirmation | table with search, explicit save/revert, copy user/password, list of the connections and folders using a set; new credentials can also be created in a connection's properties (*+ New …*) |
 | Master / application password | ✔ | ✔ (Argon2id + ChaCha20-Poly1305) |
 | Properties dialog in the context menu of an entry | ✔ | ✔ |
-| Wake-on-LAN, reachability check | ✔ (`ping -t` window) | ✔ (dialog: `ping` and a TCP check of the port every 2 s) |
+| Wake-on-LAN, reachability check | ✔ (`ping -t` window) | ✔ (two dialogs: *Ping* runs `ping`, *Check Port* connects to the port every 2 s) |
 | Import of .rdp files | ✔ | ✔ |
 | **Import of the Windows database** | – | ✔ including passwords and settings |
 | Light / dark theme | – | ✔ |

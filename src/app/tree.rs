@@ -189,8 +189,12 @@ impl App {
                 actions.push(Action::Duplicate(c.id));
                 ui.close_menu();
             }
-            if ui.button("Check Reachability").clicked() {
-                actions.push(Action::CheckPort(c.id));
+            if ui.button("Ping …").on_hover_text("Ping the host continuously").clicked() {
+                actions.push(Action::Reach(c.id, ReachKind::Ping));
+                ui.close_menu();
+            }
+            if ui.button("Check Port …").on_hover_text("Connect to the connection's port every 2 s").clicked() {
+                actions.push(Action::Reach(c.id, ReachKind::Port));
                 ui.close_menu();
             }
             if ui.add_enabled(!c.mac.trim().is_empty(), egui::Button::new("Wake-on-LAN")).clicked() {

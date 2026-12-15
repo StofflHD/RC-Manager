@@ -211,20 +211,24 @@ impl App {
         }
     }
 
-    /// Continuous reachability check, like the original's "Ping" (ping -t).
+    /// Continuous ping (like the original's "Ping", ping -t) or port check.
     pub(super) fn ui_reachability(&mut self, ctx: &egui::Context) {
         let Some(r) = &mut self.reach else { return };
         r.poll();
         let mut open = true;
         let mut close = false;
-        egui::Window::new(format!("Reachability – {}", r.name))
+        let (title, what) = match r.kind {
+            ReachKind::Ping => ("Ping", format!("{} – ping", r.host)),
+            ReachKind::Port => ("Port Check", format!("{} – port {} (TCP, every 2 s)", r.host, r.port)),
+        };
+        egui::Window::new(format!("{title} – {}", r.name))
             .id(egui::Id::new("reachability_dialog"))
             .open(&mut open)
             .collapsible(false)
             .fixed_size([620.0, 330.0])
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(format!("{} – port {} (TCP, every 2 s) and ping", r.host, r.port));
+                ui.label(what);
                 ui.add_space(4.0);
                 theme::list_frame(ui, |ui| {
                     egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
