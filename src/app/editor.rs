@@ -150,6 +150,17 @@ impl App {
                                 actions.push(Action::ReconnectTab(t.session));
                                 ui.close_menu();
                             }
+                            // Why it dropped: is the host or its port still reachable?
+                            if let Some(id) = conn {
+                                if ui.button("Ping …").on_hover_text("Ping the host continuously").clicked() {
+                                    actions.push(Action::Reach(id, ReachKind::Ping));
+                                    ui.close_menu();
+                                }
+                                if ui.button("Check Port …").on_hover_text("Connect to the connection's port every 2 s").clicked() {
+                                    actions.push(Action::Reach(id, ReachKind::Port));
+                                    ui.close_menu();
+                                }
+                            }
                             ui.separator();
                         } else if let Some(id) = t.connection {
                             if ui.button("⟳ Reconnect").clicked() {
